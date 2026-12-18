@@ -39,4 +39,4 @@ npm test              # oyun motoru testleri
 ## Yapı
 
 - `src/engine/` oyun motoru (arayüzden bağımsız, test edilir): `tiles.ts`, `melds.ts` (per doğrulama, işleme, en iyi dizilim arama), `game.ts` (kurallar, puanlama), `bot.ts` (rakipler).
-- `src/ui/` ekranlar: menü, oyun masası, puan tablosu.
+- `src/ui/` ekranlar: menü, oyun masası, resimli kurallar, puan tablosu. Görseller (taşlar, çuha, ahşap ıstaka, avatarlar) `react-native-svg` ile kodla çizilir, resim dosyası yok.

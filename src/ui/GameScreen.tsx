@@ -20,7 +20,9 @@ import {
 import { Meld, bestArrangement, bestPairs, meldValue, validateMeld, validatePair } from '../engine/melds';
 import { COLOR_ORDER, Rng, Tile, effective, isWild, seededRng, tileFromId } from '../engine/tiles';
 import { ScoreBoard } from './ScoreBoard';
-import { TileBack, TileView } from './TileView';
+import { Avatar, Chip, Felt, MiniRack, Wood } from './Decor';
+import { RulesModal } from './RulesView';
+import { StackView, TileView } from './TileView';
 import { theme, tileColor } from './theme';
 
 const ME = 0;
@@ -41,6 +43,7 @@ export function GameScreen({ hands, onExit }: { hands: number; onExit: () => voi
   const [staged, setStaged] = useState<Staged[]>([]);
   const [toast, setToast] = useState<string | null>(null);
   const [showScores, setShowScores] = useState(false);
+  const [showRules, setShowRules] = useState(false);
   const { width } = useWindowDimensions();
 
   const me = game.players[ME];
@@ -192,6 +195,7 @@ export function GameScreen({ hands, onExit }: { hands: number; onExit: () => voi
 
   return (
     <View style={styles.root}>
+      <Felt />
       {/* Üst çubuk */}
       <View style={styles.topBar}>
         <Text style={styles.topText}>
@@ -200,6 +204,7 @@ export function GameScreen({ hands, onExit }: { hands: number; onExit: () => voi
         <Text style={[styles.topText, styles.status]} numberOfLines={1}>
           {toast ?? status}
         </Text>
+        <SmallBtn label="Kurallar" onPress={() => setShowRules(true)} />
         <SmallBtn label="Puanlar" onPress={() => setShowScores(true)} />
         <SmallBtn label="Menü" onPress={onExit} />
       </View>
@@ -213,11 +218,11 @@ export function GameScreen({ hands, onExit }: { hands: number; onExit: () => voi
             <TileView
               tile={leftTop}
               okey={game.okey}
-              size={rackTile * 0.9}
+              size={Math.min(rackTile * 0.75, 34)}
               onPress={myTurn && game.phase === 'draw' ? () => act(takeDiscard) : undefined}
             />
           ) : (
-            <EmptySlot size={rackTile * 0.9} />
+            <EmptySlot size={Math.min(rackTile * 0.75, 34)} />
           )}
         </View>
 
@@ -247,14 +252,14 @@ export function GameScreen({ hands, onExit }: { hands: number; onExit: () => voi
         <View style={styles.side}>
           <Opponent state={game} idx={1} />
           <Text style={styles.caption}>Attığın</Text>
-          {myTop ? <TileView tile={myTop} okey={game.okey} size={rackTile * 0.9} /> : <EmptySlot size={rackTile * 0.9} />}
+          {myTop ? <TileView tile={myTop} okey={game.okey} size={Math.min(rackTile * 0.75, 34)} /> : <EmptySlot size={Math.min(rackTile * 0.75, 34)} />}
         </View>
       </View>
 
       {/* Bilgi ve eylemler */}
       <View style={styles.infoRow}>
         <Pressable onPress={myTurn && game.phase === 'draw' ? () => act(drawFromStack) : undefined}>
-          <TileBack size={rackTile * 0.8} label={String(game.stack.length)} />
+          <StackView size={rackTile * 0.8} count={game.stack.length} />
         </Pressable>
         <View style={styles.indicator}>
           <TileView tile={game.indicator} okey={game.okey} size={rackTile * 0.7} />
@@ -305,6 +310,7 @@ export function GameScreen({ hands, onExit }: { hands: number; onExit: () => voi
 
       {/* Istaka */}
       <View style={styles.rack}>
+        <Wood />
         {staged.length > 0 && (
           <View style={styles.stagedRow}>
             {staged.map((g, k) => (
@@ -342,6 +348,7 @@ export function GameScreen({ hands, onExit }: { hands: number; onExit: () => voi
         </View>
       </View>
 
+      <RulesModal visible={showRules} onClose={() => setShowRules(false)} />
       <ScoreBoard
         state={game}
         visible={showScores}
@@ -356,16 +363,16 @@ export function GameScreen({ hands, onExit }: { hands: number; onExit: () => voi
 function Opponent({ state, idx, horizontal }: { state: GameState; idx: number; horizontal?: boolean }) {
   const p = state.players[idx];
   const active = state.current === idx && (state.phase === 'draw' || state.phase === 'play');
+  const top = p.discards.at(-1);
   return (
     <View style={[styles.opp, horizontal && styles.oppH, active && styles.oppActive]}>
-      <Text style={styles.oppName}>{p.name}</Text>
-      <Text style={styles.oppInfo}>{p.hand.length} taş</Text>
-      <Text style={[styles.oppInfo, p.opened && { color: theme.ok }]}>
-        {p.opened ? `${p.opened === 'series' ? 'Seri' : 'Çift'} ${p.openValue}` : 'Açmadı'}
-      </Text>
-      {idx === 2 && p.discards.at(-1) && (
-        <TileView tile={p.discards.at(-1)!} okey={state.okey} size={22} />
-      )}
+      <Avatar idx={idx} size={horizontal ? 30 : 26} active={active} />
+      <View style={{ alignItems: horizontal ? 'flex-start' : 'center', gap: 3 }}>
+        <Text style={styles.oppName}>{p.name}</Text>
+        <Chip text={p.opened ? `${p.opened === 'series' ? 'Seri' : 'Çift'} ${p.openValue}` : `${p.hand.length} taş`} tone={p.opened ? 'ok' : 'muted'} />
+      </View>
+      <MiniRack count={p.hand.length} size={horizontal ? 9 : 7} />
+      {idx === 2 && top && <TileView tile={top} okey={state.okey} size={20} />}
     </View>
   );
 }
@@ -408,22 +415,22 @@ function ActBtn({ label, onPress, primary }: { label: string; onPress: () => voi
 
 const styles = StyleSheet.create({
   root: { flex: 1, backgroundColor: theme.felt },
-  topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 4, gap: 8, backgroundColor: theme.feltDark },
+  topBar: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 10, paddingVertical: 4, gap: 8, backgroundColor: 'rgba(0,0,0,0.35)' },
   topText: { color: theme.text, fontWeight: '700' },
   status: { flex: 1, color: theme.gold, textAlign: 'center' },
   middle: { flex: 1, flexDirection: 'row' },
-  side: { width: 104, alignItems: 'center', justifyContent: 'center', gap: 4, padding: 4 },
+  side: { width: 104, alignItems: 'center', justifyContent: 'space-evenly', gap: 2, padding: 4, overflow: 'hidden' },
   center: { flex: 1, padding: 4 },
-  table: { flex: 1, backgroundColor: theme.feltLight, borderRadius: 12, marginTop: 4 },
+  table: { flex: 1, backgroundColor: 'rgba(255,255,255,0.06)', borderRadius: 16, marginTop: 4, borderWidth: 3, borderColor: 'rgba(122,72,35,0.85)' },
   tableContent: { flexDirection: 'row', flexWrap: 'wrap', padding: 6, gap: 6 },
   empty: { color: theme.muted, padding: 10 },
-  meld: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.18)', borderRadius: 8, padding: 3 },
+  meld: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.22)', borderRadius: 10, paddingHorizontal: 4, paddingTop: 8, paddingBottom: 6 },
   meldOwner: { color: theme.muted, fontSize: 10, marginRight: 2 },
   caption: { color: theme.muted, fontSize: 11 },
   okeyChip: { backgroundColor: theme.tile, fontWeight: '800', borderRadius: 4 },
-  opp: { alignItems: 'center', padding: 6, borderRadius: 10, backgroundColor: theme.feltDark, minWidth: 90 },
-  oppH: { flexDirection: 'row', gap: 10, alignSelf: 'center' },
-  oppActive: { borderWidth: 2, borderColor: theme.gold },
+  opp: { alignItems: 'center', padding: 4, gap: 3, borderRadius: 12, backgroundColor: 'rgba(0,0,0,0.3)', minWidth: 92, borderWidth: 2, borderColor: 'transparent' },
+  oppH: { flexDirection: 'row', gap: 10, alignSelf: 'center', paddingVertical: 4 },
+  oppActive: { borderColor: theme.gold },
   oppName: { color: theme.text, fontWeight: '800' },
   oppInfo: { color: theme.muted, fontSize: 12 },
   infoRow: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 8, gap: 10, paddingVertical: 4 },
@@ -438,12 +445,12 @@ const styles = StyleSheet.create({
   actPrimary: { backgroundColor: theme.gold },
   actText: { color: theme.text, fontWeight: '700' },
   actPrimaryText: { color: '#2b1e00' },
-  rack: { backgroundColor: theme.rack, borderTopWidth: 4, borderTopColor: theme.rackEdge, paddingTop: 10, paddingBottom: 6, paddingHorizontal: 6 },
+  rack: { overflow: 'hidden', borderTopWidth: 3, borderTopColor: '#3e200b', paddingTop: 12, paddingBottom: 6, paddingHorizontal: 6 },
   stagedRow: { flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginBottom: 6 },
   stagedGroup: { flexDirection: 'row', alignItems: 'center', backgroundColor: 'rgba(0,0,0,0.25)', borderRadius: 6, padding: 2 },
   stagedVal: { color: theme.gold, fontWeight: '800', marginHorizontal: 4 },
   handRow: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', minHeight: 50 },
   rackTools: { flexDirection: 'row', gap: 6, alignItems: 'center', justifyContent: 'center', marginTop: 4 },
-  smallBtn: { paddingVertical: 4, paddingHorizontal: 10, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.25)' },
+  smallBtn: { paddingVertical: 5, paddingHorizontal: 11, borderRadius: 8, backgroundColor: 'rgba(0,0,0,0.3)', borderWidth: 1, borderColor: 'rgba(255,255,255,0.12)' },
   smallBtnText: { color: theme.text, fontSize: 12, fontWeight: '700' },
 });
